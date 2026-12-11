@@ -589,8 +589,10 @@ def update_cache(language: Optional[List[str]] = None) -> None:
                     else:
                         failed += 1
             if failed:
-                print(f"Error: Unable to store all cache entries for language {language}: "
-                      f"{cached} of {cached + failed} stored")
+                print(
+                    f"Error: Unable to store all cache entries for language {language}: "
+                    f"{cached} of {cached + failed} stored"
+                )
             else:
                 print(f"Updated cache for language {language}: {cached} entries")
         except Exception:

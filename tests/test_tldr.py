@@ -173,7 +173,6 @@ def test_get_commands(monkeypatch, tmp_path):
     assert "lspci" in result
 
 
-
 @pytest.mark.parametrize("cache_is_file", [False, True])
 def test_update_cache_reports_only_saved_entries(monkeypatch, tmp_path, capsys, cache_is_file):
     cache_dir = tmp_path / "cache"
