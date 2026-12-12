@@ -10,7 +10,7 @@ from unittest import mock
 
 # gem is a basic test of page rendering
 # jq is a more complicated test for token parsing
-page_names = ('gem', 'jq')
+page_names = ("gem", "jq")
 
 
 @pytest.mark.parametrize("page_name", page_names)
@@ -35,7 +35,9 @@ def test_whole_page(page_name, monkeypatch):
 @pytest.fixture(autouse=True)
 def reset_color_detection():
     # termcolor 3.x caches its color detection; don't leak it between tests
-    clear = getattr(termcolor.can_colorize, "cache_clear", lambda: None)
+    # Older termcolor versions have neither can_colorize nor its cache
+    can_colorize = getattr(termcolor, "can_colorize", None)
+    clear = getattr(can_colorize, "cache_clear", lambda: None)
     clear()
     yield
     clear()
@@ -89,12 +91,23 @@ def test_markdown_mode(page_name):
         assert tldr_output == d_original + b"\n"
 
 
-@pytest.mark.parametrize("display_option_length, expected", [
-    ("short", "pw-loopback -m '[FL FR]' -i 'media.class=Audio/Sink'"),
-    ("long", "pw-loopback --channel-map '[FL FR]' --capture-props 'media.class=Audio/Sink'"),
-    ("both", "pw-loopback [-m|--channel-map] '[FL FR]' [-i|--capture-props] 'media.class=Audio/Sink'"),
-])
-def test_output_options_with_bracketed_parameter(display_option_length, expected, capsys, monkeypatch):
+@pytest.mark.parametrize(
+    "display_option_length, expected",
+    [
+        ("short", "pw-loopback -m '[FL FR]' -i 'media.class=Audio/Sink'"),
+        (
+            "long",
+            "pw-loopback --channel-map '[FL FR]' --capture-props 'media.class=Audio/Sink'",
+        ),
+        (
+            "both",
+            "pw-loopback [-m|--channel-map] '[FL FR]' [-i|--capture-props] 'media.class=Audio/Sink'",
+        ),
+    ],
+)
+def test_output_options_with_bracketed_parameter(
+    display_option_length, expected, capsys, monkeypatch
+):
     # Regression for #345: option matching must not consume another placeholder.
     monkeypatch.setattr(tldr, "colored", lambda text, *args: text)
     command = "pw-loopback {{[-m|--channel-map]}} '{{[FL FR]}}' {{[-i|--capture-props]}} '{{media.class=Audio/Sink}}'"
@@ -104,12 +117,17 @@ def test_output_options_with_bracketed_parameter(display_option_length, expected
     assert capsys.readouterr().out == f"\n    {expected}\n\n"
 
 
-@pytest.mark.parametrize("display_option_length, expected", [
-    ("short", "example {{[-f|--flag]}} -i path/to/file"),
-    ("long", "example {{[-f|--flag]}} --input path/to/file"),
-    ("both", "example {{[-f|--flag]}} [-i|--input] path/to/file"),
-])
-def test_output_options_with_escaped_placeholder(display_option_length, expected, capsys, monkeypatch):
+@pytest.mark.parametrize(
+    "display_option_length, expected",
+    [
+        ("short", "example {{[-f|--flag]}} -i path/to/file"),
+        ("long", "example {{[-f|--flag]}} --input path/to/file"),
+        ("both", "example {{[-f|--flag]}} [-i|--input] path/to/file"),
+    ],
+)
+def test_output_options_with_escaped_placeholder(
+    display_option_length, expected, capsys, monkeypatch
+):
     monkeypatch.setattr(tldr, "colored", lambda text, *args: text)
     command = r"example \{\{[-f|--flag]\}\} {{[-i|--input]}} {{path/to/file}}"
 
@@ -137,30 +155,31 @@ def test_error_message():
     with mock.patch("sys.argv", ["tldr", "73eb6f19cd6f"]):
         with pytest.raises(SystemExit) as pytest_wrapped_e:
             tldr.main()
-        correct_output = "`73eb6f19cd6f` documentation is not available.\nIf you want to contribute it, feel free to send a pull request to: https://github.com/tldr-pages/tldr" # noqa
+        correct_output = "`73eb6f19cd6f` documentation is not available.\nIf you want to contribute it, feel free to send a pull request to: https://github.com/tldr-pages/tldr"  # noqa
         print("Test {}".format(pytest_wrapped_e))
         assert pytest_wrapped_e.type == SystemExit
         assert str(pytest_wrapped_e.value) == correct_output
 
 
-@pytest.mark.parametrize("language,expected", [
-    ("en_US.UTF-8", "en"),
-    ("en_US", "en"),
-    ("en", "en"),
-    ("pt_BR", "pt_BR"),
-    ("pt_PT", "pt_PT"),
-    ("zh_TW", "zh_TW"),
-    ("pt", "pt_PT")
-])
+@pytest.mark.parametrize(
+    "language,expected",
+    [
+        ("en_US.UTF-8", "en"),
+        ("en_US", "en"),
+        ("en", "en"),
+        ("pt_BR", "pt_BR"),
+        ("pt_PT", "pt_PT"),
+        ("zh_TW", "zh_TW"),
+        ("pt", "pt_PT"),
+    ],
+)
 def test_get_language_code(language, expected):
     assert tldr.get_language_code(language) == expected
 
 
-@pytest.mark.parametrize("language,expected", [
-    ("en_US.UTF-8", "en"),
-    ("POSIX", None),
-    ("C", None)
-])
+@pytest.mark.parametrize(
+    "language,expected", [("en_US.UTF-8", "en"), ("POSIX", None), ("C", None)]
+)
 def test_get_default_language(language, expected, monkeypatch):
     monkeypatch.setenv("LANG", language)
     assert tldr.get_default_language() == expected
@@ -171,15 +190,20 @@ def test_get_default_language_unset(monkeypatch):
     assert tldr.get_default_language() is None
 
 
-@pytest.mark.parametrize("tldr_language, language, lang, expected", [
-    ("en", None, "fr_FR", ["en", "fr"]),
-    ("de", "ja_JA:cz_CZ", "cz_CZ", ["de", "ja", "cz", "en"]),
-    ("it", None, "C", ["it", "en"]),
-])
+@pytest.mark.parametrize(
+    "tldr_language, language, lang, expected",
+    [
+        ("en", None, "fr_FR", ["en", "fr"]),
+        ("de", "ja_JA:cz_CZ", "cz_CZ", ["de", "ja", "cz", "en"]),
+        ("it", None, "C", ["it", "en"]),
+    ],
+)
 def test_tldr_language(tldr_language, language, lang, expected, monkeypatch):
-    for name, var in [("TLDR_LANGUAGE", tldr_language),
-                      ("LANGUAGE", language),
-                      ("LANG", lang)]:
+    for name, var in [
+        ("TLDR_LANGUAGE", tldr_language),
+        ("LANGUAGE", language),
+        ("LANG", lang),
+    ]:
         # Unset environment variable if their value is given as None
         if var is None:
             monkeypatch.delenv(name, raising=False)
@@ -188,16 +212,19 @@ def test_tldr_language(tldr_language, language, lang, expected, monkeypatch):
     assert tldr.get_language_list() == expected
 
 
-@pytest.mark.parametrize("platform, expected", [
-    ("linux2", "linux"),
-    ("win32", "windows"),
-    ("darwin", "osx"),
-    ("sunos", "sunos"),
-    ("freebsd", "freebsd"),
-    ("openbsd", "openbsd"),
-    ("netbsd", "netbsd"),
-    ("aix", "linux"),
-])
+@pytest.mark.parametrize(
+    "platform, expected",
+    [
+        ("linux2", "linux"),
+        ("win32", "windows"),
+        ("darwin", "osx"),
+        ("sunos", "sunos"),
+        ("freebsd", "freebsd"),
+        ("openbsd", "openbsd"),
+        ("netbsd", "netbsd"),
+        ("aix", "linux"),
+    ],
+)
 def test_get_platform(platform, expected):
     with mock.patch("sys.platform", platform):
         assert tldr.get_platform() == expected
@@ -217,7 +244,7 @@ def test_get_cache_dir_home(monkeypatch):
 def test_get_cache_dir_default(monkeypatch):
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.delenv("HOME", raising=False)
-    monkeypatch.setattr(Path, 'home', lambda: Path('/tmp/expanduser'))
+    monkeypatch.setattr(Path, "home", lambda: Path("/tmp/expanduser"))
     assert tldr.get_cache_dir() == Path("/tmp/expanduser/.cache/tldr")
 
 
@@ -254,19 +281,13 @@ def test_update_page_for_platform_uses_correct_url(monkeypatch):
         return FakeResponse()
 
     monkeypatch.setattr(tldr, "urlopen", fake_urlopen)
-    monkeypatch.setattr(
-        tldr,
-        "store_page_to_cache",
-        lambda *args: None
-    )
+    monkeypatch.setattr(tldr, "store_page_to_cache", lambda *args: None)
 
     tldr.update_page_for_platform(
         command="git",
         platform="linux",
         remote="https://example.com/pages",
-        language="en"
+        language="en",
     )
 
-    assert requested_urls == [
-        "https://example.com/pages/linux/git.md"
-    ]
+    assert requested_urls == ["https://example.com/pages/linux/git.md"]
