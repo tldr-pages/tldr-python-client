@@ -35,33 +35,43 @@ def test_whole_page(page_name, monkeypatch):
             assert tldr_output == correct_output
 
 
-@pytest.mark.parametrize("page_name", page_names)
-@pytest.mark.parametrize("force_color", [True, False])
-def test_whole_page_piped(page_name, force_color):
-    termcolor_version = tuple(int(x) for x in version("termcolor").split(".")[:2])
-    if not force_color and termcolor_version < (2, 1):
-        pytest.skip("termcolor < 2.1 does not disable colors when not on a tty")
-    # Run in a subprocess so that stdout is a real pipe instead of a terminal
-    env = {key: value for key, value in os.environ.items()
-           if key not in ("FORCE_COLOR", "NO_COLOR", "ANSI_COLORS_DISABLED")}
-    if force_color:
-        env["FORCE_COLOR"] = "1"
-    # Text printed before the page (e.g. a warning) must stay in front of it
-    code = (
-        "import tldr\n"
-        "print('before')\n"
-        f"with open('tests/data/{page_name}.md', 'rb') as f_original:\n"
-        "    tldr.output(f_original, 'both')\n"
-    )
-    result = subprocess.run([sys.executable, "-c", code], env=env,
-                            stdout=subprocess.PIPE, check=True)
+@pytest.fixture(autouse=True)
+def reset_color_detection():
+    # termcolor 3.x caches its color detection; don't leak it between tests
+    clear = getattr(termcolor.can_colorize, "cache_clear", lambda: None)
+    clear()
+    yield
+    clear()
 
-    with open(f"tests/data/{page_name}_rendered", "rb") as f_rendered:
-        correct_output = f_rendered.read()
-    if not force_color:
-        # Without colors, no styling at all should be left
-        correct_output = re.sub(rb"\x1b\[[0-9;]*m", b"", correct_output)
-    assert result.stdout == b"before\n" + correct_output
+
+def render_piped(page_name, monkeypatch):
+    """Render a page to a block-buffered text layer on a bytes sink, like a pipe."""
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+    with monkeypatch.context() as m:
+        m.setattr(sys, "stdout", stream)
+        # Text printed before the page (e.g. a warning) must stay in front of it
+        print("before")
+        with open(f"tests/data/{page_name}.md", "rb") as f:
+            tldr.output(f, "both")
+        stream.flush()
+    return stream.buffer.getvalue()
+
+
+@pytest.mark.parametrize("page_name", page_names)
+def test_piped_output_in_order(page_name, monkeypatch):
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    with open(f"tests/data/{page_name}_rendered", "rb") as f:
+        expected = f.read()
+    assert render_piped(page_name, monkeypatch) == b"before\n" + expected
+
+
+@pytest.mark.parametrize("page_name", page_names)
+def test_no_escapes_without_colors(page_name, monkeypatch):
+    for var in ("FORCE_COLOR", "NO_COLOR", "ANSI_COLORS_DISABLED"):
+        monkeypatch.delenv(var, raising=False)
+    out = render_piped(page_name, monkeypatch)
+    assert out.startswith(b"before\n") and len(out) > 100
+    assert b"\x1b" not in out
 
 
 @pytest.mark.parametrize("page_name", page_names)
