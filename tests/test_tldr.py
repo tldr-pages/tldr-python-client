@@ -43,7 +43,7 @@ def reset_color_detection():
 
 def render_piped(page_name, monkeypatch):
     """Render a page to a block-buffered text layer on a bytes sink, like a pipe."""
-    stream = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="")
     with monkeypatch.context() as m:
         m.setattr(sys, "stdout", stream)
         # Text printed before the page (e.g. a warning) must stay in front of it
