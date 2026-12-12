@@ -4,3 +4,5 @@ max-line-length = 88
 # that go over the line length, as opposed to flake8 which flags such strings.
 # E203 conflicts with how black formats slices.
 extend-ignore = E203,E501
+# Don't lint virtual environments created inside the repository.
+extend-exclude = .venv,venv
