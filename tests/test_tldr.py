@@ -35,7 +35,9 @@ def test_whole_page(page_name, monkeypatch):
 @pytest.fixture(autouse=True)
 def reset_color_detection():
     # termcolor 3.x caches its color detection; don't leak it between tests
-    clear = getattr(termcolor.can_colorize, "cache_clear", lambda: None)
+    # Older termcolor versions have neither can_colorize nor its cache
+    can_colorize = getattr(termcolor, "can_colorize", None)
+    clear = getattr(can_colorize, "cache_clear", lambda: None)
     clear()
     yield
     clear()
