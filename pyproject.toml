@@ -55,8 +55,9 @@ dependencies = [
 [project.optional-dependencies]
 cli = [
     "pytest",
-    "pytest-runner",
-    "flake8",
+    "black==26.10.1",
+    "flake8==7.5.0; python_version >= '3.11'",
+    "flake8==7.4.1; python_version < '3.11'",
     "sphinx",
     "sphinx-argparse"
 ]
@@ -86,3 +87,6 @@ include = [
     "CHANGELOG.md",
     "docs/man/tldr.1",
 ]
+
+[tool.black]
+target-version = ["py310"]
