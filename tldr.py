@@ -129,18 +129,19 @@ def load_page_from_cache(command: str, platform: str, language: str, system_cach
 
 
 def store_page_to_cache(
-    page: str,
+    page: bytes,
     command: str,
     platform: str,
     language: str
-) -> Optional[str]:
+) -> bool:
     try:
         cache_file_path = get_cache_file_path(command, platform, language)
         cache_file_path.parent.mkdir(parents=True, exist_ok=True)
         with cache_file_path.open("wb") as cache_file:
             cache_file.write(page)
-    except Exception:
-        pass
+    except OSError:
+        return False
+    return True
 
 
 def have_recent_cache(command: str, platform: str, language: str) -> bool:
@@ -574,20 +575,26 @@ def update_cache(language: Optional[List[str]] = None) -> None:
             zipfile = ZipFile(BytesIO(req.read()))
             pattern = re.compile(r"(.+)/(.+)\.md")
             cached = 0
+            failed = 0
             for entry in zipfile.namelist():
                 match = pattern.match(entry)
                 if match:
-                    store_page_to_cache(
+                    if store_page_to_cache(
                         zipfile.read(entry),
                         match.group(2),
                         match.group(1),
                         language
-                    )
-                    cached += 1
-            print(
-                "Updated cache for language "
-                f"{language}: {cached} entries"
-            )
+                    ):
+                        cached += 1
+                    else:
+                        failed += 1
+            if failed:
+                print(
+                    f"Error: Unable to store all cache entries for language {language}: "
+                    f"{cached} of {cached + failed} stored"
+                )
+            else:
+                print(f"Updated cache for language {language}: {cached} entries")
         except Exception:
             print(
                 "Error: Unable to update cache for language "

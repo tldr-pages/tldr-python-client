@@ -202,6 +202,30 @@ def test_get_commands(monkeypatch, tmp_path):
     assert "lspci" in result
 
 
+@pytest.mark.parametrize("cache_is_file", [False, True])
+def test_update_cache_reports_only_saved_entries(monkeypatch, tmp_path, capsys, cache_is_file):
+    cache_dir = tmp_path / "cache"
+    if cache_is_file:
+        cache_dir.touch()
+
+    data = io.BytesIO()
+    with tldr.ZipFile(data, "w") as archive:
+        archive.writestr("linux/cat.md", b"# cat\n")
+
+    monkeypatch.setattr(tldr, "get_cache_dir", lambda: cache_dir)
+    monkeypatch.setattr(tldr, "get_language_list", lambda: ["en"])
+    monkeypatch.setattr(tldr, "urlopen", lambda *args, **kwargs: io.BytesIO(data.getvalue()))
+    tldr.update_cache()
+
+    output = capsys.readouterr().out
+    if cache_is_file:
+        assert "Unable to store all cache entries for language en" in output
+        assert "Updated cache" not in output
+    else:
+        assert "Updated cache for language en: 1 entries" in output
+        assert (cache_dir / "pages" / "linux" / "cat.md").read_bytes() == b"# cat\n"
+
+
 def test_update_page_for_platform_uses_correct_url(monkeypatch):
     requested_urls = []
 
