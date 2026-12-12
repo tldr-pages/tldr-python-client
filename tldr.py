@@ -209,7 +209,7 @@ def update_page_for_platform(
     remote: str,
     language: str
 ) -> None:
-    page_url = get_page_url(platform, command, remote, language)
+    page_url = get_page_url(command, platform, remote, language)
     data = urlopen(
         Request(page_url, headers=REQUEST_HEADERS),
         context=URLOPEN_CONTEXT
@@ -544,9 +544,9 @@ def output(page: str, display_option_length: str, plain: bool = False) -> None:
 
             # Extract long or short options from placeholders
             if display_option_length == "short":
-                line = re.sub(r'{{\[([^|]+)\|[^|]+?\]}}', r'\1', line)
+                line = re.sub(r'{{\[([^|{}]+)\|[^|{}]+?\]}}', r'\1', line)
             elif display_option_length == "long":
-                line = re.sub(r'{{\[[^|]+\|([^|]+?)\]}}', r'\1', line)
+                line = re.sub(r'{{\[[^|{}]+\|([^|{}]+?)\]}}', r'\1', line)
 
             elements = [' ' * 2 * LEADING_SPACES_NUM]
             for item in COMMAND_SPLIT_REGEX.split(line):
@@ -773,11 +773,12 @@ def main() -> None:
     elif options.render:
         for command in options.command:
             file_path = Path(command)
-            if file_path.exists():
-                with file_path.open(encoding='utf-8') as open_file:
-                    output(open_file.read().encode('utf-8').splitlines(),
-                           display_option_length,
-                           plain=options.markdown)
+            if not file_path.is_file():
+                sys.exit(f"No such file: {command}")
+            with file_path.open(encoding='utf-8') as open_file:
+                output(open_file.read().encode('utf-8').splitlines(),
+                       display_option_length,
+                       plain=options.markdown)
     elif options.search:
         search_term = options.search.lower()
         commands = get_commands(options.platform, options.language)

@@ -82,6 +82,50 @@ def test_markdown_mode(page_name):
         assert tldr_output == d_original + b"\n"
 
 
+@pytest.mark.parametrize("display_option_length, expected", [
+    ("short", "pw-loopback -m '[FL FR]' -i 'media.class=Audio/Sink'"),
+    ("long", "pw-loopback --channel-map '[FL FR]' --capture-props 'media.class=Audio/Sink'"),
+    ("both", "pw-loopback [-m|--channel-map] '[FL FR]' [-i|--capture-props] 'media.class=Audio/Sink'"),
+])
+def test_output_options_with_bracketed_parameter(display_option_length, expected, capsys, monkeypatch):
+    # Regression for #345: option matching must not consume another placeholder.
+    monkeypatch.setattr(tldr, "colored", lambda text, *args: text)
+    command = "pw-loopback {{[-m|--channel-map]}} '{{[FL FR]}}' {{[-i|--capture-props]}} '{{media.class=Audio/Sink}}'"
+
+    tldr.output([f"`{command}`".encode("utf-8")], display_option_length)
+
+    assert capsys.readouterr().out == f"\n    {expected}\n\n"
+
+
+@pytest.mark.parametrize("display_option_length, expected", [
+    ("short", "example {{[-f|--flag]}} -i path/to/file"),
+    ("long", "example {{[-f|--flag]}} --input path/to/file"),
+    ("both", "example {{[-f|--flag]}} [-i|--input] path/to/file"),
+])
+def test_output_options_with_escaped_placeholder(display_option_length, expected, capsys, monkeypatch):
+    monkeypatch.setattr(tldr, "colored", lambda text, *args: text)
+    command = r"example \{\{[-f|--flag]\}\} {{[-i|--input]}} {{path/to/file}}"
+
+    tldr.output([f"`{command}`".encode("utf-8")], display_option_length)
+
+    assert capsys.readouterr().out == f"\n    {expected}\n\n"
+
+
+def test_render_missing_file_fails(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with mock.patch("sys.argv", ["tldr", "--render", "does-not-exist.md"]):
+        with pytest.raises(SystemExit) as pytest_wrapped_e:
+            tldr.main()
+        assert pytest_wrapped_e.type == SystemExit
+        assert pytest_wrapped_e.value.code != 0
+        assert "does-not-exist.md" in str(pytest_wrapped_e.value)
+
+
+def test_render_existing_file_succeeds(capsys):
+    with mock.patch("sys.argv", ["tldr", "--render", "tests/data/gem.md"]):
+        assert tldr.main() is None
+
+
 def test_error_message():
     with mock.patch("sys.argv", ["tldr", "73eb6f19cd6f"]):
         with pytest.raises(SystemExit) as pytest_wrapped_e:
@@ -189,3 +233,33 @@ def test_get_commands(monkeypatch, tmp_path):
     result = tldr.get_commands(platforms=["linux"], language=["zh_CN"])
 
     assert "lspci" in result
+
+
+def test_update_page_for_platform_uses_correct_url(monkeypatch):
+    requested_urls = []
+
+    class FakeResponse:
+        def read(self):
+            return b"# git\n"
+
+    def fake_urlopen(request, context=None):
+        requested_urls.append(request.full_url)
+        return FakeResponse()
+
+    monkeypatch.setattr(tldr, "urlopen", fake_urlopen)
+    monkeypatch.setattr(
+        tldr,
+        "store_page_to_cache",
+        lambda *args: None
+    )
+
+    tldr.update_page_for_platform(
+        command="git",
+        platform="linux",
+        remote="https://example.com/pages",
+        language="en"
+    )
+
+    assert requested_urls == [
+        "https://example.com/pages/linux/git.md"
+    ]
