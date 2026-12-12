@@ -12,14 +12,16 @@
 #
 import os
 import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # -- Project information -----------------------------------------------------
 
-project = 'tldr'
-copyright = '2014, Felix Yan and 2014-present, tldr-pages contributors'
-author = 'Felix Yan and tldr-pages contributors'
+project = "tldr"
+copyright = "2014, Felix Yan and 2014-present, tldr-pages contributors"
+author = "Felix Yan and tldr-pages contributors"
 from tldr import __version__  # noqa: E402
+
 release = __version__
 
 # -- General configuration ---------------------------------------------------
@@ -27,6 +29,4 @@ release = __version__
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
-extensions = [
-    'sphinxarg.ext'
-]
+extensions = ["sphinxarg.ext"]
