@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import sys
+import termcolor
 import tldr
 import types
 from unittest import mock
@@ -29,6 +30,45 @@ def test_whole_page(page_name, monkeypatch):
 
             correct_output = f_rendered.read()
             assert tldr_output == correct_output
+
+
+@pytest.fixture(autouse=True)
+def reset_color_detection():
+    # termcolor 3.x caches its color detection; don't leak it between tests
+    clear = getattr(termcolor.can_colorize, "cache_clear", lambda: None)
+    clear()
+    yield
+    clear()
+
+
+def render_piped(page_name, monkeypatch):
+    """Render a page to a block-buffered text layer on a bytes sink, like a pipe."""
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="")
+    with monkeypatch.context() as m:
+        m.setattr(sys, "stdout", stream)
+        # Text printed before the page (e.g. a warning) must stay in front of it
+        print("before")
+        with open(f"tests/data/{page_name}.md", "rb") as f:
+            tldr.output(f, "both")
+        stream.flush()
+    return stream.buffer.getvalue()
+
+
+@pytest.mark.parametrize("page_name", page_names)
+def test_piped_output_in_order(page_name, monkeypatch):
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    with open(f"tests/data/{page_name}_rendered", "rb") as f:
+        expected = f.read()
+    assert render_piped(page_name, monkeypatch) == b"before\n" + expected
+
+
+@pytest.mark.parametrize("page_name", page_names)
+def test_no_escapes_without_colors(page_name, monkeypatch):
+    for var in ("FORCE_COLOR", "NO_COLOR", "ANSI_COLORS_DISABLED"):
+        monkeypatch.delenv(var, raising=False)
+    out = render_piped(page_name, monkeypatch)
+    assert out.startswith(b"before\n") and len(out) > 100
+    assert b"\x1b" not in out
 
 
 @pytest.mark.parametrize("page_name", page_names)
