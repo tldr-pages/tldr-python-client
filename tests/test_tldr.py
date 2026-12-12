@@ -1,12 +1,9 @@
-from importlib.metadata import version
 import io
-import os
 from pathlib import Path
 
 import pytest
-import re
-import subprocess
 import sys
+import termcolor
 import tldr
 import types
 from unittest import mock
