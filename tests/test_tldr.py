@@ -269,16 +269,24 @@ def test_get_commands(monkeypatch, tmp_path):
     assert "lspci" in result
 
 
-def test_get_commands_deduplicates_translations(monkeypatch, tmp_path):
+def test_get_commands_deduplicates_translations_and_platforms(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setattr(tldr, "get_language_list", lambda: ["zh", "en"])
-    for directory, names in [("pages.zh", ["git"]), ("pages", ["git", "gitea"])]:
-        cache = tmp_path / "tldr" / directory / "common"
-        cache.mkdir(parents=True)
+    for directory, platform, names in [
+        ("pages.zh", "common", ["git"]),
+        ("pages", "common", ["git", "gitea"]),
+        ("pages", "linux", ["git", "systemctl"]),
+    ]:
+        cache = tmp_path / "tldr" / directory / platform
+        cache.mkdir(parents=True, exist_ok=True)
         for name in names:
             (cache / f"{name}.md").touch()
 
-    assert tldr.get_commands(platforms=["common"]) == ["git", "gitea"]
+    assert tldr.get_commands(platforms=["common", "linux"]) == [
+        "git",
+        "gitea",
+        "systemctl",
+    ]
 
 
 def test_update_page_for_platform_uses_correct_url(monkeypatch):
