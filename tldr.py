@@ -456,7 +456,7 @@ def get_commands(
                 commands += [
                     f"{file.stem}" for file in path.iterdir() if file.suffix == ".md"
                 ]
-    return commands
+    return list(dict.fromkeys(commands))
 
 
 def colors_of(key: str) -> Tuple[str, str, List[str]]:
