@@ -446,12 +446,12 @@ def get_commands(
         languages = get_language_list()
 
     commands = []
-    if get_cache_dir().exists():
+    for cache_dir in (get_cache_dir(), get_system_cache_dir()):
         for platform in platforms:
             for language in languages:
                 pages_dir = f"pages.{language}" if language != "en" else "pages"
-                path = get_cache_dir() / pages_dir / platform
-                if not path.exists():
+                path = cache_dir / pages_dir / platform
+                if not path.is_dir():
                     continue
                 commands += [
                     f"{file.stem}" for file in path.iterdir() if file.suffix == ".md"

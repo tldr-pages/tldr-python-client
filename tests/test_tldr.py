@@ -248,7 +248,25 @@ def test_get_cache_dir_default(monkeypatch):
     assert tldr.get_cache_dir() == Path("/tmp/expanduser/.cache/tldr")
 
 
+def test_get_commands_includes_system_pages(monkeypatch, tmp_path):
+    user = tmp_path / "user"
+    system = tmp_path / "system"
+    monkeypatch.setattr(tldr, "get_cache_dir", lambda: user)
+    monkeypatch.setattr(tldr, "get_system_cache_dir", lambda: system)
+    pages = system / "pages" / "linux"
+    pages.mkdir(parents=True)
+    (pages / "lsblk.md").touch()
+
+    assert tldr.get_commands(["linux"], ["en"]) == ["lsblk"]
+
+    local = user / "pages" / "linux"
+    local.mkdir(parents=True)
+    (local / "lsblk.md").touch()
+    assert tldr.get_commands(["linux"], ["en"]) == ["lsblk"]
+
+
 def test_get_commands(monkeypatch, tmp_path):
+    monkeypatch.setattr(tldr, "get_system_cache_dir", lambda: tmp_path / "system")
     cache_default = tmp_path / ".cache" / "tldr" / "pages" / "linux"
     Path.mkdir(cache_default, parents=True)
     Path.touch(cache_default / "lspci.md")
@@ -270,6 +288,7 @@ def test_get_commands(monkeypatch, tmp_path):
 
 
 def test_get_commands_deduplicates_translations_and_platforms(monkeypatch, tmp_path):
+    monkeypatch.setattr(tldr, "get_system_cache_dir", lambda: tmp_path / "system")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setattr(tldr, "get_language_list", lambda: ["zh", "en"])
     for directory, platform, names in [
