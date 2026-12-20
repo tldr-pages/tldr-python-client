@@ -248,6 +248,12 @@ def test_get_cache_dir_default(monkeypatch):
     assert tldr.get_cache_dir() == Path("/tmp/expanduser/.cache/tldr")
 
 
+def test_platform_fallback_order(monkeypatch):
+    monkeypatch.setattr(tldr, "get_platform", lambda: "linux")
+    remaining = set(tldr.OS_DIRECTORIES.values()) - {"linux"}
+    assert tldr.get_platform_list() == ["linux", "common", *sorted(remaining)]
+
+
 def test_get_commands(monkeypatch, tmp_path):
     cache_default = tmp_path / ".cache" / "tldr" / "pages" / "linux"
     Path.mkdir(cache_default, parents=True)
