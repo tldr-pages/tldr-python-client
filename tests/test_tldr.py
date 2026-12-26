@@ -265,6 +265,32 @@ def test_get_commands_includes_system_pages(monkeypatch, tmp_path):
     assert tldr.get_commands(["linux"], ["en"]) == ["lsblk"]
 
 
+@pytest.mark.parametrize("operation", ["is_dir", "iterdir"])
+def test_get_commands_skips_unreadable_cache(monkeypatch, tmp_path, operation):
+    user = tmp_path / "user"
+    system = tmp_path / "system"
+    monkeypatch.setattr(tldr, "get_cache_dir", lambda: user)
+    monkeypatch.setattr(tldr, "get_system_cache_dir", lambda: system)
+    local = user / "pages" / "linux"
+    blocked = system / "pages" / "linux"
+    common = system / "pages" / "common"
+    for directory in (local, blocked, common):
+        directory.mkdir(parents=True)
+    (local / "lsblk.md").touch()
+    (blocked / "hidden.md").touch()
+    (common / "git.md").touch()
+
+    original = getattr(Path, operation)
+
+    def deny_access(path):
+        if path == blocked:
+            raise PermissionError("Unreadable system cache")
+        return original(path)
+
+    monkeypatch.setattr(Path, operation, deny_access)
+    assert tldr.get_commands(["linux", "common"], ["en"]) == ["lsblk", "git"]
+
+
 def test_get_commands(monkeypatch, tmp_path):
     monkeypatch.setattr(tldr, "get_system_cache_dir", lambda: tmp_path / "system")
     cache_default = tmp_path / ".cache" / "tldr" / "pages" / "linux"

@@ -451,11 +451,15 @@ def get_commands(
             for language in languages:
                 pages_dir = f"pages.{language}" if language != "en" else "pages"
                 path = cache_dir / pages_dir / platform
-                if not path.is_dir():
+                try:
+                    if not path.is_dir():
+                        continue
+                    commands += [
+                        file.stem for file in path.iterdir() if file.suffix == ".md"
+                    ]
+                except PermissionError:
+                    # Other cache directories may still be readable.
                     continue
-                commands += [
-                    f"{file.stem}" for file in path.iterdir() if file.suffix == ".md"
-                ]
     return list(dict.fromkeys(commands))
 
 
